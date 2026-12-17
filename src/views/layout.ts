@@ -17,7 +17,7 @@ function head(title: string, org: Record<string, string>, extra?: SafeHtml): Saf
   <link rel="stylesheet" href="/static/app.css">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   ${extra ?? ''}
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=2" defer></script>
 </head>`;
 }
 
