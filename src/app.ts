@@ -7,6 +7,7 @@ import { csrfMiddleware, requireUser, sessionMiddleware } from './lib/auth.ts';
 import { sqlNow } from './lib/format.ts';
 import { html } from './lib/html.ts';
 import { processOutbox } from './lib/mailer.ts';
+import { portalDeletionSignal, syncPortalDeletions } from './lib/portal-deletions.ts';
 import { safeEqual } from './lib/security.ts';
 import { processStorageDeletions, purgeExpired } from './services/library.ts';
 import { appPage, authPage } from './views/layout.ts';
@@ -100,9 +101,14 @@ app.get('/taches/quotidiennes', async (req, res) => {
   if (!config.cronSecret || !safeEqual(auth, `Bearer ${config.cronSecret}`)) return void res.status(401).json({ error: 'non autorisé' });
   await loadSettings();
   const result = await housekeeping();
+  // Comptes supprimés sur le portail : copie locale effacée (rattrapage quotidien)
+  const portail = await syncPortalDeletions().catch((e: Error) => ({ error: e.message }));
   await processOutbox();
-  res.json({ ok: true, ...result });
+  res.json({ ok: true, ...result, portail });
 });
+
+// Le portail signale la suppression d'un compte : effacement immédiat (sans session ni jeton CSRF)
+app.post('/sso/suppression-portail', portalDeletionSignal);
 
 // Formulaires : texte des notes et comptes rendus jusqu'à 200 000 caractères
 app.use(express.urlencoded({ extended: false, limit: '3mb', parameterLimit: 500 }));
