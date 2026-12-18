@@ -5,6 +5,7 @@ import { initials } from '../lib/format.ts';
 import { settings } from '../db/index.ts';
 import { folderTree } from './library.ts';
 import { avatar, csrf, icon } from './ui.ts';
+import { profileMenu, spaceBanner, type Space, type SpaceKey } from './spaces.ts';
 
 type NavItem = { label: string; href: string; icon: string; perm?: Perm; count?: number; show?: boolean };
 
@@ -14,7 +15,7 @@ function head(title: string, org: Record<string, string>, extra?: SafeHtml): Saf
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>${title} · ${org.org_name}</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css?v=2">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   ${extra ?? ''}
   <script src="/static/app.js?v=2" defer></script>
@@ -65,6 +66,15 @@ export function appPage(req: Request, res: Response, title: string, body: unknow
     { label: 'Journal des e-mails', href: '/admin/emails', icon: 'inbox', perm: 'audit' },
   ] as NavItem[]).filter((i) => can(user, i.perm as Perm));
 
+  // Sélecteur d'espace : « Bibliothèque » est la vue d'un membre (sans le groupe Administration) ;
+  // l'administration s'ouvre depuis le menu du profil et rappelle les éléments en attente.
+  const p = currentPath(req);
+  const space: SpaceKey = admin.length && (p === '/admin' || p.startsWith('/admin/')) ? 'admin' : 'perso';
+  const spaces: Space[] = [{ key: 'perso', label: 'Bibliothèque', hint: 'Dossiers, replays, comptes rendus', href: '/', icon: 'home' }];
+  if (admin.length) {
+    spaces.push({ key: 'admin', label: 'Administration', hint: 'Utilisateurs, groupes, paramètres', href: admin[0].href, icon: 'shield', count: admin.reduce((n, i) => n + (i.count ?? 0), 0) });
+  }
+
   return '<!doctype html>' + html`<html lang="fr" style="--accent:${safeColor(org.org_color, '#4f46e5')}">
 ${head(title, org, opts.extraHead)}
 <body class="app ${opts.bodyCls ?? ''}">
@@ -78,18 +88,22 @@ ${head(title, org, opts.extraHead)}
       <div class="nav-group"><span class="nav-title">Bibliothèque${lib?.librarian ? html` <a class="nav-title-action" href="/dossiers/nouveau" title="Nouveau dossier racine" aria-label="Nouveau dossier">${icon('plus')}</a>` : ''}</span>
         ${lib ? folderTree(lib, opts.activeFolder) : ''}
       </div>
-      ${admin.length ? html`<div class="nav-group"><span class="nav-title">Administration</span>${admin.map((i) => navItem(req, i))}</div>` : ''}
+      ${space === 'admin' ? html`<div class="nav-group"><span class="nav-title">Administration</span>${admin.map((i) => navItem(req, i))}</div>` : ''}
     </nav>
     <div class="sidebar-foot">
-      <a class="me" href="/compte/profil">
+      ${spaces.length > 1 ? profileMenu(req, {
+        name: user.name, role: ROLE_LABELS[user.role], avatar: avatar(user.name, user.avatar_color), spaces, current: space, placement: 'up',
+        links: [{ label: 'Mon profil', href: '/compte/profil', icon: 'user' }, { label: 'Sécurité', href: '/compte/securite', icon: 'lock' }],
+      }) : html`      <a class="me" href="/compte/profil">
         ${avatar(user.name, user.avatar_color)}
         <span class="me-text"><strong>${user.name}</strong><small>${ROLE_LABELS[user.role]}</small></span>
-      </a>
+      </a>`}
       <form method="post" action="/deconnexion">${csrf(req)}<button class="icon-btn" title="Se déconnecter" aria-label="Se déconnecter">${icon('logout')}</button></form>
     </div>
   </aside>
   <div class="sidebar-backdrop" data-toggle-sidebar></div>
   <div class="main">
+    ${spaceBanner(req, spaces, space, 'perso')}
     <header class="topbar">
       <button class="icon-btn mobile-only" type="button" data-toggle-sidebar aria-label="Menu">${icon('menu')}</button>
       <form class="search" action="/recherche" method="get" role="search">${icon('search')}<input name="q" type="search" placeholder="Rechercher une réunion, un compte rendu, une note…" maxlength="100" aria-label="Rechercher" value="${currentPath(req) === '/recherche' && typeof req.query.q === 'string' ? req.query.q : ''}"></form>
