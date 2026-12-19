@@ -15,6 +15,7 @@ import {
 import { Form } from '../lib/validate.ts';
 import { appPage, authPage } from '../views/layout.ts';
 import { card, csrf, field, input, pageHeader, postBtn } from '../views/ui.ts';
+import { requireHuman } from '../lib/botid.ts';
 
 const r = Router();
 
@@ -47,7 +48,7 @@ r.get('/connexion', (req, res) => {
   res.send(loginForm(req, res));
 });
 
-r.post('/connexion', async (req, res) => {
+r.post('/connexion', requireHuman, async (req, res) => {
   const f = new Form(req.body);
   const email = (f.text('email', { max: 254 }) || '').toLowerCase();
   const password = f.raw('password').slice(0, 200);
@@ -175,7 +176,7 @@ r.get('/mot-de-passe-oublie', (req, res) => {
   `));
 });
 
-r.post('/mot-de-passe-oublie', async (req, res) => {
+r.post('/mot-de-passe-oublie', requireHuman, async (req, res) => {
   const f = new Form(req.body);
   const email = f.email('email');
   if (email && !await rateLimited(`reset-ip:${req.clientIp}`, 5, 3600_000) && !await rateLimited(`reset-email:${email}`, 3, 3600_000)) {

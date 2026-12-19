@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express';
 import { can, portalUrl, readFlash, ROLE_LABELS, type Perm } from '../lib/auth.ts';
-import { html, safeColor, type SafeHtml } from '../lib/html.ts';
+import { html, raw, safeColor, type SafeHtml } from '../lib/html.ts';
 import { initials } from '../lib/format.ts';
 import { settings } from '../db/index.ts';
 import { folderTree } from './library.ts';
 import { avatar, csrf, icon } from './ui.ts';
 import { profileMenu, spaceBanner, type Space, type SpaceKey } from './spaces.ts';
+import { botidScriptTag } from '../lib/botid.ts';
 
 type NavItem = { label: string; href: string; icon: string; perm?: Perm; count?: number; show?: boolean };
 
@@ -19,6 +20,7 @@ function head(title: string, org: Record<string, string>, extra?: SafeHtml): Saf
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   ${extra ?? ''}
   <script src="/static/app.js?v=2" defer></script>
+  ${raw(botidScriptTag())}
 </head>`;
 }
 
